@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relógio Paisagem</title>
+    <style>
+        :root {
+            --panel-bg: rgba(8, 17, 28, 0.62);
+            --panel-border: rgba(255, 255, 255, 0.2);
+            --text-main: #f7fbff;
+            --text-soft: rgba(247, 251, 255, 0.72);
+            --accent: #ffd166;
+            --clock-face: rgba(247, 251, 255, 0.12);
+            --clock-ring: rgba(255, 255, 255, 0.72);
+            --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+        }
+
+        body.light-mode {
+            --panel-bg: rgba(255, 251, 246, 0.72);
+            --panel-border: rgba(61, 40, 23, 0.12);
+            --text-main: #23170f;
+            --text-soft: rgba(35, 23, 15, 0.68);
+            --accent: #db7c26;
+            --clock-face: rgba(255, 255, 255, 0.5);
+            --clock-ring: rgba(35, 23, 15, 0.45);
+            --shadow: 0 24px 60px rgba(63, 36, 8, 0.2);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            min-height: 100%;
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+        }
+
+        body {
+            color: var(--text-main);
+            overflow: hidden;
+            background-color: #0b1724;
+        }
+
+        .background,
+        .background::after,
+        .background__layer {
+            inset: 0;
+            position: fixed;
+        }
+
+        .background {
+            z-index: -3;
+            overflow: hidden;
+            background: linear-gradient(135deg, #102033, #3f6c87);
+        }
+
+        .background__layer {
+            background-position: center;
+            background-repeat: no-repeat;
+            background-size: cover;
+            opacity: 0;
+            transform: scale(1.08) rotate(0deg);
+            transition: opacity 1.8s ease, transform 18s ease;
+            will-change: opacity, transform;
+        }
+
+        .background__layer.is-visible {
+            opacity: 1;
+            transform: scale(1.16) rotate(1.8deg);
+        }
+
+        .background::after {
+            content: "";
+            z-index: 1;
+            background:
+                radial-gradient(circle at top, rgba(255, 209, 102, 0.2), transparent 30%),
+                linear-gradient(180deg, rgba(5, 12, 18, 0.18), rgba(5, 12, 18, 0.58));
+            pointer-events: none;
+        }
+
+        .app {
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: clamp(12px, 2vw, 24px);
+        }
+
+        .panel {
+            width: min(100%, 1000px);
+            min-height: min(94vh, 920px);
+            padding: clamp(18px, 2.5vw, 28px);
+            border-radius: 32px;
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(16px);
+            position: relative;
+            display: grid;
+            place-items: center;
+        }
+
+        .toolbar {
+            position: absolute;
+            top: clamp(16px, 2vw, 22px);
+            right: clamp(16px, 2vw, 22px);
+            display: flex;
+            justify-content: flex-end;
+            align-items: flex-start;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        button {
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.08);
+            color: inherit;
+            width: 46px;
+            height: 46px;
+            padding: 0;
+            border-radius: 999px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+            display: grid;
+            place-items: center;
+            position: relative;
+            overflow: visible;
+            opacity: 0.28;
+        }
+
+        body.light-mode button {
+            border-color: rgba(35, 23, 15, 0.12);
+            background: rgba(255, 255, 255, 0.54);
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+            border-color: rgba(255, 209, 102, 0.6);
+            opacity: 1;
+        }
+
+        button.active {
+            background: rgba(255, 209, 102, 0.18);
+            border-color: rgba(255, 209, 102, 0.72);
+        }
+
+        .controls:hover button,
+        .controls:focus-within button {
+            opacity: 1;
+        }
+
+        button::before {
+            content: attr(data-label);
+            position: absolute;
+            right: calc(100% + 10px);
+            top: 50%;
+            transform: translateY(-50%) translateX(6px);
+            background: rgba(7, 12, 18, 0.78);
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 999px;
+            white-space: nowrap;
+            font-size: 0.82rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        body.light-mode button::before {
+            background: rgba(255, 251, 246, 0.94);
+            color: #23170f;
+        }
+
+        button:hover::before {
+            opacity: 1;
+            transform: translateY(-50%) translateX(0);
+        }
+
+        .clock-stage {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            place-items: center;
+        }
+
+        .display {
+            display: none;
+        }
+
+        .display.active {
+            display: block;
+        }
+
+        .digital-display {
+            min-height: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            place-items: center;
+        }
+
+        .digital-display.active {
+            display: grid;
+        }
+
+        .digital-card {
+            display: grid;
+            gap: 16px;
+            justify-items: center;
+            text-align: center;
+        }
+
+        .digital-label {
+            font-size: 0.9rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--text-soft);
+        }
+
+        #digitalTime {
+            font-family: "Courier New", monospace;
+            font-size: clamp(3.5rem, 11vw, 8rem);
+            line-height: 0.92;
+            font-weight: 700;
+            text-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+        }
+
+        #digitalDate,
+        #digitalSeconds {
+            color: var(--text-soft);
+            font-size: clamp(1rem, 2vw, 1.25rem);
+        }
+
+        .analog-display {
+            min-height: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            place-items: center;
+        }
+
+        .analog-display.active {
+            display: grid;
+        }
+
+        .analog-clock {
+            width: min(78vw, 480px);
+            aspect-ratio: 1;
+            border-radius: 50%;
+            position: relative;
+            background:
+                radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.26), transparent 28%),
+                radial-gradient(circle at center, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05) 58%, rgba(0, 0, 0, 0.16) 100%);
+            border: 10px solid var(--clock-ring);
+            box-shadow:
+                inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+                0 22px 45px rgba(0, 0, 0, 0.25);
+        }
+
+        .analog-clock::before {
+            content: "";
+            position: absolute;
+            inset: 18px;
+            border-radius: 50%;
+            background: var(--clock-face);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+        }
+
+        .analog-clock::after {
+            content: "";
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--accent);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 7;
+            box-shadow: 0 0 0 6px rgba(255, 209, 102, 0.18);
+        }
+
+        .number-ring,
+        .tick-ring {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+        }
+
+        .tick {
+            position: absolute;
+            width: 4px;
+            height: 16px;
+            background: rgba(255, 255, 255, 0.72);
+            border-radius: 999px;
+            transform-origin: center center;
+        }
+
+        body.light-mode .tick {
+            background: rgba(35, 23, 15, 0.55);
+        }
+
+        .tick.major {
+            height: 24px;
+            width: 5px;
+            margin-left: -2.5px;
+            background: var(--accent);
+        }
+
+        .number {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 48px;
+            height: 48px;
+            margin: -24px;
+            display: grid;
+            place-items: center;
+            font-size: clamp(1.15rem, 2.4vw, 1.5rem);
+            font-weight: 700;
+            color: var(--text-main);
+            text-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+        }
+
+        .number.emphasis {
+            font-size: clamp(1.35rem, 2.9vw, 1.8rem);
+            color: var(--accent);
+        }
+
+        .hand {
+            position: absolute;
+            left: 50%;
+            bottom: 50%;
+            transform-origin: center bottom;
+            border-radius: 999px;
+            z-index: 5;
+        }
+
+        .hour-hand {
+            width: 8px;
+            height: 112px;
+            margin-left: -4px;
+            background: var(--text-main);
+        }
+
+        .minute-hand {
+            width: 6px;
+            height: 154px;
+            margin-left: -3px;
+            background: rgba(255, 255, 255, 0.86);
+        }
+
+        body.light-mode .minute-hand {
+            background: rgba(35, 23, 15, 0.82);
+        }
+
+        .second-hand {
+            width: 3px;
+            height: 178px;
+            margin-left: -1.5px;
+            background: var(--accent);
+            z-index: 6;
+        }
+
+        @media (max-width: 720px) {
+            .toolbar {
+                top: 14px;
+                right: 14px;
+                gap: 8px;
+            }
+
+            .panel {
+                border-radius: 24px;
+            }
+
+            .analog-clock {
+                width: min(84vw, 420px);
+            }
+        }
+
+        @media (max-height: 640px) {
+            .panel {
+                min-height: calc(100vh - 16px);
+            }
+        }
+    </style>
+</head>
+<body class="dark-mode">
+    <div class="background" aria-hidden="true">
+        <div class="background__layer is-visible" id="bgA"></div>
+        <div class="background__layer" id="bgB"></div>
+    </div>
+
+    <main class="app">
+        <section class="panel">
+            <div class="toolbar">
+                <div class="controls">
+                    <button class="mode-btn active" data-mode="digital" data-label="Digital" type="button" aria-label="Digital">D</button>
+                    <button class="mode-btn" data-mode="analog" data-label="Analógico" type="button" aria-label="Analógico">A</button>
+                    <button id="themeToggle" data-label="Tema claro" type="button" aria-label="Alternar tema">T</button>
+                </div>
+            </div>
+
+            <div class="clock-stage">
+                <section class="display digital-display active" data-display="digital">
+                    <div class="digital-card">
+                        <div id="digitalTime">00:00</div>
+                        <div id="digitalSeconds">00 segundos</div>
+                        <div id="digitalDate">--</div>
+                    </div>
+                </section>
+
+                <section class="display analog-display" data-display="analog">
+                    <div class="analog-clock" id="analogClock" aria-label="Relógio analógico">
+                        <div class="tick-ring" id="tickRing"></div>
+                        <div class="number-ring" id="numberRing"></div>
+                        <div class="hand hour-hand" id="hourHand"></div>
+                        <div class="hand minute-hand" id="minuteHand"></div>
+                        <div class="hand second-hand" id="secondHand"></div>
+                    </div>
+                </section>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const body = document.body;
+        const digitalTime = document.getElementById("digitalTime");
+        const digitalSeconds = document.getElementById("digitalSeconds");
+        const digitalDate = document.getElementById("digitalDate");
+        const modeButtons = document.querySelectorAll(".mode-btn");
+        const displays = document.querySelectorAll(".display");
+        const themeToggle = document.getElementById("themeToggle");
+        const numberRing = document.getElementById("numberRing");
+        const tickRing = document.getElementById("tickRing");
+        const hourHand = document.getElementById("hourHand");
+        const minuteHand = document.getElementById("minuteHand");
+        const secondHand = document.getElementById("secondHand");
+        const backgroundLayers = [
+            document.getElementById("bgA"),
+            document.getElementById("bgB")
+        ];
+
+        const majorNumbers = new Set([12, 3, 6, 9]);
+        const landscapeImages = [
+            "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1600&q=80",
+            "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80",
+            "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1600&q=80",
+            "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1600&q=80",
+            "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1600&q=80"
+        ];
+
+        let currentMode = "digital";
+        let currentLayer = 0;
+        let landscapeIndex = 0;
+
+        function createClockFace() {
+            for (let tickIndex = 0; tickIndex < 60; tickIndex += 1) {
+                const tick = document.createElement("span");
+                const angle = tickIndex * 6;
+                const radians = (angle - 90) * (Math.PI / 180);
+                const radius = tickIndex % 5 === 0 ? 45 : 46.5;
+                const x = 50 + Math.cos(radians) * radius;
+                const y = 50 + Math.sin(radians) * radius;
+
+                tick.className = tickIndex % 5 === 0 ? "tick major" : "tick";
+                tick.style.left = `${x}%`;
+                tick.style.top = `${y}%`;
+                tick.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
+                tickRing.appendChild(tick);
+            }
+
+            for (let hour = 1; hour <= 12; hour += 1) {
+                const number = document.createElement("span");
+                const angle = (hour / 12) * Math.PI * 2 - Math.PI / 2;
+                const radius = 38;
+                const x = 50 + Math.cos(angle) * radius;
+                const y = 50 + Math.sin(angle) * radius;
+
+                number.className = majorNumbers.has(hour) ? "number emphasis" : "number";
+                number.textContent = String(hour);
+                number.style.left = `${x}%`;
+                number.style.top = `${y}%`;
+                numberRing.appendChild(number);
+            }
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, "0");
+            const minutes = String(now.getMinutes()).padStart(2, "0");
+            const seconds = String(now.getSeconds()).padStart(2, "0");
+
+            digitalTime.textContent = `${hours}:${minutes}`;
+            digitalSeconds.textContent = `${seconds} segundos`;
+
+            digitalDate.textContent = now.toLocaleDateString("pt-BR", {
+                weekday: "long",
+                day: "2-digit",
+                month: "long",
+                year: "numeric"
+            });
+
+            const secondValue = now.getSeconds();
+            const minuteValue = now.getMinutes() + secondValue / 60;
+            const hourValue = (now.getHours() % 12) + minuteValue / 60;
+
+            secondHand.style.transform = `rotate(${secondValue * 6}deg)`;
+            minuteHand.style.transform = `rotate(${minuteValue * 6}deg)`;
+            hourHand.style.transform = `rotate(${hourValue * 30}deg)`;
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+
+            modeButtons.forEach((button) => {
+                button.classList.toggle("active", button.dataset.mode === mode);
+            });
+
+            displays.forEach((display) => {
+                display.classList.toggle("active", display.dataset.display === mode);
+            });
+        }
+
+        function applyTheme(isLight) {
+            body.classList.toggle("light-mode", isLight);
+            body.classList.toggle("dark-mode", !isLight);
+            themeToggle.textContent = isLight ? "E" : "C";
+            themeToggle.dataset.label = isLight ? "Tema escuro" : "Tema claro";
+            localStorage.setItem("clock-theme", isLight ? "light" : "dark");
+        }
+
+        function rotateBackground() {
+            if (!landscapeImages.length) {
+                return;
+            }
+
+            const nextLayer = (currentLayer + 1) % backgroundLayers.length;
+            const nextImage = landscapeImages[landscapeIndex % landscapeImages.length];
+            const layer = backgroundLayers[nextLayer];
+
+            layer.style.backgroundImage = `url("${nextImage}")`;
+            layer.classList.add("is-visible");
+            backgroundLayers[currentLayer].classList.remove("is-visible");
+
+            currentLayer = nextLayer;
+            landscapeIndex += 1;
+        }
+
+        function primeBackgrounds() {
+            backgroundLayers[0].style.backgroundImage = `url("${landscapeImages[0]}")`;
+            backgroundLayers[0].classList.add("is-visible");
+            landscapeIndex = 1;
+        }
+
+        modeButtons.forEach((button) => {
+            button.addEventListener("click", () => setMode(button.dataset.mode));
+        });
+
+        themeToggle.addEventListener("click", () => {
+            const isLight = !body.classList.contains("light-mode");
+            applyTheme(isLight);
+        });
+
+        createClockFace();
+
+        const savedTheme = localStorage.getItem("clock-theme");
+        applyTheme(savedTheme === "light");
+        setMode(currentMode);
+        updateClock();
+        primeBackgrounds();
+        rotateBackground();
+
+        setInterval(updateClock, 1000);
+        setInterval(rotateBackground, 15000);
+    </script>
+</body>
+</html>
